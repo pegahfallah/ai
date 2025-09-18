@@ -1,0 +1,98 @@
+{
+    "name": "Follow-Up Needed",
+    "nodes": [
+      {
+        "parameters": {
+          "triggerTimes": {
+            "item": [
+              {
+                "hour": 8,
+                "minute": 30
+              }
+            ]
+          }
+        },
+        "name": "Cron 8:30AM",
+        "type": "n8n-nodes-base.cron",
+        "typeVersion": 1,
+        "position": [200, 300]
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT contact, task, source, last_interaction FROM tasks WHERE status != 'done' AND last_interaction < now() - interval '5 days';"
+        },
+        "name": "Fetch Stale Tasks",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 1,
+        "position": [450, 300],
+        "credentials": {
+          "postgres": "Your Postgres Credentials Name"
+        }
+      },
+      {
+        "parameters": {
+          "model": "gpt-4o-mini",
+          "prompt": "You are an assistant that lists follow-ups needed. Based on this JSON array of stale tasks/contacts, output two sections: 1) 'You haven’t replied to' (tasks where last_from='them') 2) 'You’re waiting on' (tasks where last_from='me'). Include contact name, channel/source, and days since last interaction.\n\n{{ JSON.stringify($json) }}"
+        },
+        "name": "OpenAI Format List",
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1,
+        "position": [700, 300],
+        "credentials": {
+          "openAIApi": "Your OpenAI Credentials Name"
+        }
+      },
+      {
+        "parameters": {
+          "fromEmail": "you@example.com",
+          "toEmail": "you@example.com",
+          "subject": "Your Follow-Up Needed List",
+          "text": "Here’s your follow-up list:\n\n{{ $json[\"choices\"][0][\"text\"] }}"
+        },
+        "name": "Send Email",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 1,
+        "position": [950, 300],
+        "credentials": {
+          "smtp": "Your SMTP Credentials Name"
+        }
+      }
+    ],
+    "connections": {
+      "Cron 8:30AM": {
+        "main": [
+          [
+            {
+              "node": "Fetch Stale Tasks",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Stale Tasks": {
+        "main": [
+          [
+            {
+              "node": "OpenAI Format List",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Format List": {
+        "main": [
+          [
+            {
+              "node": "Send Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  }
+  

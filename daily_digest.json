@@ -1,0 +1,98 @@
+{
+    "name": "Daily Digest",
+    "nodes": [
+      {
+        "parameters": {
+          "triggerTimes": {
+            "item": [
+              {
+                "hour": 8,
+                "minute": 0
+              }
+            ]
+          }
+        },
+        "name": "Cron 8AM",
+        "type": "n8n-nodes-base.cron",
+        "typeVersion": 1,
+        "position": [200, 300]
+      },
+      {
+        "parameters": {
+          "operation": "executeQuery",
+          "query": "SELECT task, due_date, contact FROM tasks WHERE created_at >= now() - interval '1 day';"
+        },
+        "name": "Fetch Tasks",
+        "type": "n8n-nodes-base.postgres",
+        "typeVersion": 1,
+        "position": [450, 300],
+        "credentials": {
+          "postgres": "Your Postgres Credentials Name"
+        }
+      },
+      {
+        "parameters": {
+          "model": "gpt-4o-mini",
+          "prompt": "Summarise the following tasks and contacts into a readable daily digest:\n\n{{ JSON.stringify($json) }}"
+        },
+        "name": "OpenAI Summarise",
+        "type": "n8n-nodes-base.openAi",
+        "typeVersion": 1,
+        "position": [700, 300],
+        "credentials": {
+          "openAIApi": "Your OpenAI Credentials Name"
+        }
+      },
+      {
+        "parameters": {
+          "fromEmail": "you@example.com",
+          "toEmail": "you@example.com",
+          "subject": "Your Daily Digest",
+          "text": "Here’s your daily digest:\n\n{{ $json[\"choices\"][0][\"text\"] }}"
+        },
+        "name": "Send Email",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 1,
+        "position": [950, 300],
+        "credentials": {
+          "smtp": "Your SMTP Credentials Name"
+        }
+      }
+    ],
+    "connections": {
+      "Cron 8AM": {
+        "main": [
+          [
+            {
+              "node": "Fetch Tasks",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Fetch Tasks": {
+        "main": [
+          [
+            {
+              "node": "OpenAI Summarise",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "OpenAI Summarise": {
+        "main": [
+          [
+            {
+              "node": "Send Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    }
+  }
+  

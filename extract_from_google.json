@@ -1,0 +1,69 @@
+{
+  "name": "Extract Tasks from New Emails",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerOn": "newEmail",
+        "labelIds": ["INBOX"]
+      },
+      "name": "Gmail Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [200, 300],
+      "credentials": {
+        "gmailOAuth2Api": "Your Gmail Credentials Name"
+      }
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o-mini",
+        "prompt": "Extract actionable tasks from this email. Return JSON array with objects {\"task\":\"…\",\"due_date\":\"YYYY-MM-DD or null\",\"contact\":\"Name or email\"}.\n\nEmail text:\n{{ $json[\"textPlain\"] || $json[\"textHtml\"] }}"
+      },
+      "name": "OpenAI Extract Tasks",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [450, 300],
+      "credentials": {
+        "openAIApi": "Your OpenAI Credentials Name"
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO tasks (task, due_date, contact) SELECT t->>'task', nullif(t->>'due_date','null')::date, t->>'contact' FROM jsonb_array_elements(cast('{{ $json[\"choices\"][0][\"text\"] }}' as jsonb)) as t;"
+      },
+      "name": "Insert into Postgres",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 1,
+      "position": [700, 300],
+      "credentials": {
+        "postgres": "Your Postgres Credentials Name"
+      }
+    }
+  ],
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "OpenAI Extract Tasks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Extract Tasks": {
+      "main": [
+        [
+          {
+            "node": "Insert into Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
+
